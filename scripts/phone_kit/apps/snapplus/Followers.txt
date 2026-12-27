@@ -1,0 +1,22 @@
+Snapmatic+  |  Follower settings
+================================
+
+Jason = keep
+Lucia = keep
+
+Replace keep with the desired follower count. For example, set Jason = 10000.
+Use a whole number between 0 and 999999999. Commas are OK.
+
+Save in Notepad, then reopen Snapmatic+ on the in-game phone.
+Each character reads their own line when you open their profile account.
+The new number is applied once. Normal follower growth continues.
+
+To set the same number again, increase the revision for that character below.
+Leave the other character's line and revision alone.
+
+JasonRevision = 1
+LuciaRevision = 1
+
+"keep" leaves the current total untouched. It does not undo an earlier change.
+These settings only affect Snapmatic+ followers, verification and deal eligibility.
+They do not directly add money to BuckMe or change the game's original social feed.
