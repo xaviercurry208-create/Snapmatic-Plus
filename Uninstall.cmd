@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title Snapmatic+ 1.0 - Uninstall
+title Snapmatic+ 1.1 - Uninstall
 set "runner=%USERPROFILE%\Downloads\vodka-win64"
 if not "%~1"=="" set "runner=%~f1"
 if not exist "%~dp0Setup.ps1" (
- echo Extract the whole Snapmatic-Plus-1.0.zip from GitHub Releases first.
+ echo Extract the whole Snapmatic-Plus-1.1.zip from GitHub Releases first.
  pause
  exit /b 1
 )

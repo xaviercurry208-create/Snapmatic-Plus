@@ -21,7 +21,7 @@
   },
   {
     "file": "scripts\\phone_kit\\apps\\snapplus\\app.js",
-    "hash": "54AD00BD60567C999D341F36FDC24897815823B6ACBE150BEF8E7F33B1186003"
+    "hash": "5553A2CD9357FE02787320828FEAF40FB38B349A5BE10FD1B1D4D164B29FFE5A"
   },
   {
     "file": "scripts\\phone_kit\\apps\\snapplus\\app.json",
@@ -53,7 +53,7 @@
   },
   {
     "file": "scripts\\phone_kit\\apps\\snapplus\\index.html",
-    "hash": "67D73BBA94FA9D1C62880D891ADF8BB0AE9845B1D6C23300629A8B3BBA8DAFAE"
+    "hash": "81C0CC12F82FD7DABAB91904EDB4546AEC9FF6237A9CFAEAEC091B45CDF7E586"
   },
   {
     "file": "scripts\\phone_kit\\apps\\snapplus\\network.js",
@@ -769,7 +769,7 @@
   },
   {
     "file": "scripts\\phone_kit\\apps\\snapplus\\style.css",
-    "hash": "3DD6C2501D2A4A06FBC7DA84F4302BE1714EFC4EF3D3A1106177BB10AAA5EE48"
+    "hash": "8943D56DB7F685613D89AD43D1DC2785B6D346CE8355C5952935F0A408EE3C97"
   },
   {
     "file": "scripts\\phone_kit\\apps\\snapplus\\tabs.png",

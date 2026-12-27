@@ -2430,12 +2430,13 @@ function navButton(act,n,t,fresh){
 }
 function switchTab(delta){
  tabsAt=(tabsAt+delta+tabKeys.length)%tabKeys.length;
- document.querySelectorAll('nav [data-act]').forEach(b=>b.classList.toggle('chosen',b.dataset.act===tabKeys[tabsAt]));
+ document.querySelectorAll('nav [data-act]').forEach(b=>b.classList.toggle('chosen',b.dataset.act===tabKeys[tabsAt]));if(book.active)book.paint();
 }
 function navigate(dir){
+ if(book.held)return;
  if(!active||!browsing())return;
  if(dir==='up'||dir==='down')step(dir==='up'?-1:1);
- if(dir==='left'||dir==='right')switchTab(dir==='left'?-1:1);
+ if(!book.active&&(dir==='left'||dir==='right'))switchTab(dir==='left'?-1:1);
 }
 
 const isVerified=()=>Social.stats(u).fans>=10000;
@@ -2685,6 +2686,37 @@ function keyboard(){
  const abc=kb.numbers?'1234567890.,!?@#_-/&+()$%:;=~*':kb.caps?'ABCDEFGHIJKLMNOPQRSTUVWXYZ':'abcdefghijklmnopqrstuvwxyz';
  return header('Type',btn('finish','Done','link'))+'<main class="pad"><div class="typeHelp">PC keyboard or D-pad<span id="gridCount">'+kb.value.length+'/'+kb.limit+'</span></div><div id="typed">'+h(kb.value)+'<i></i></div><div class="keys">'+Array.from(abc).map(c=>btn('char:'+c,h(c),'soft')).join('')+'</div><div class="row">'+btn('caps',kb.caps?'abc':'ABC','soft')+btn('digits',kb.numbers?'Letters':'123','soft')+btn('space','Space','soft')+btn('erase','⌫','soft')+'</div>'+btn('finish','Done','primary wide')+'</main>';
 }
+// The phone keeps its own navigation graph. Fieldbook supplies the two rails.
+function layoutPhone(){
+ if(book.active)return;
+ const stream=root.querySelector('main.stream');
+ if(!stream)return;
+ const mark='<span class="mLens"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M16 8h2"/></svg></span>';
+ const list=timeline(),item=list[cursor];
+ const title=mode==='feed'?'Home':'Explore';
+ stream.insertAdjacentHTML('beforebegin','<div class="mHeader">'+mark+'<b class="brand">Snapmatic<em>+</em></b><span class="mWhere">'+title+'</span><span class="mIndex">'+(cursor+1)+' / '+list.length+'</span></div>');
+ const bar=stream.querySelector('.numbers');
+ if(!bar||!item||item.private||!getPost(item.id))return;
+ // Keep the original counter nodes so likes, views and comments update live.
+ const controls=[...bar.children];
+ for(let i=0;i<2;i++){
+  const glyph=controls[2*i],value=controls[2*i+1];
+  if(!glyph||!value)continue;
+  const action=i?'Comment':item.liked?'Unlike':'Like';
+  glyph.setAttribute('title',action);
+  for(const node of [glyph,value]){
+   node.dataset.quick=i?'comment':'like';
+   node.addEventListener('click',e=>{
+    if(!active||book.active||!browsing()||timeline()[cursor]?.id!==item.id)return;
+    e.preventDefault();e.stopPropagation();
+    if(i){go('post','reply',item.id);enterReply()}
+    else act('like:'+item.id);
+   });
+  }
+ }
+ if(item.liked)bar.classList.add('mLiked');
+}
+
 function draw(focus='',y=0){
  const render={people:PhotoTags.picker,dazedList:Dazed.screen,trophy:Victory.display,ballot:Ballot.screen,tags,featured,otherProfile,inbox,thread,review,attachList,partners:directory,creators:directory,followers:directory,following:directory,showcase,income,withdraw:Wallet.review,studio,onAir,finished,analytics,profile,feed:stream,discover:stream,news,accounts,post,options,keyboard,compose,edit:editor,roll:picker,
   reply:()=>header('Comment')+'<main class="pad">'+img(current().photo,'wideImage',current().filter)+field('reply','Add a comment',160)+btn('send','Send comment','primary wide')+editHint+'</main>',
@@ -2693,7 +2725,7 @@ function draw(focus='',y=0){
  };
  document.body.dataset.view=mode;
  document.documentElement.style.setProperty('--accent',colors[mode==='edit'?edit.color:u.profile.color]||colors[0]);
- root.innerHTML=render[mode]();sizePhotos();
+ root.innerHTML=render[mode]();layoutPhone();sizePhotos();
  const def={thread:mode==='thread'&&u.deals[sub]?.accepted&&!u.deals[sub]?.posted?'deliver:'+sub:undefined,income:'deposit',studio:'startLive',onAir:'endLive',finished:'dismiss',feed:'view',discover:'view',profile:'new',edit:'pic:avatar',roll:mine().length?'pick:'+mine()[0].id:sub==='new'?'goLive':'refresh',compose:'fx:'+draft?.filter,post:'like:'+postId,reply:'@reply',revise:'@caption',options:'pin',keyboard:currentKeyboard?.numbers?'char:1':currentKeyboard?.caps?'char:A':'char:a',confirm:'back',accounts:'owner:'+owner};
  const candidates=[...root.querySelectorAll('button,input,textarea')];
  const match=t=>t?.startsWith('@')?candidates.find(b=>b.dataset.key===t.slice(1)):candidates.find(b=>b.dataset.act===t);
@@ -2844,6 +2876,12 @@ function stepped(text,pos,way,word){
  return pos+(Array.from(tail)[0]?.length||0);
 }
 function physicalKey(m){
+ if(book.held)return;
+ if(active&&book.active&&m&&m.t==='key'&&!(m.mods&6)&&!m.repeat&&['discover','feed'].includes(mode)&&!fieldNow()){
+  const p=timeline()[cursor];
+  if(p&&!p.private&&m.vk===88){const item=getPost(p.id); item.liked=!item.liked;save();draw('post:'+p.id);return}
+  if(p&&!p.private&&m.vk===89){go('post','reply',p.id);return}
+ }
  if(!active||!m||m.t!=='key')return;
  const vk=m.vk,mods=m.mods|0,shift=!!(mods&1),ctrl=!!(mods&2),alt=!!(mods&4);
  const ch=typeof m.ch==='string'&&m.ch&&!/[\x00-\x1f\x7f]/.test(m.ch)&&(!ctrl&&!alt||ctrl&&alt)?m.ch:'';
@@ -2891,6 +2929,7 @@ function physicalKey(m){
  trackRange(el);
 }
 function requestBack(e){
+ if(book.held){e.preventDefault();return}
  e.preventDefault();
  if(!active)return;
  // Phone Kit sends its back event before identifying Backspace vs pad B.
@@ -2949,6 +2988,7 @@ root.addEventListener('error',e=>{if(e.target.tagName==='IMG'){e.target.alt='Pho
 window.addEventListener('phone-back',requestBack);
 if(pk){
  pk.on('pad',(b,repeat)=>{
+  if(book.held)return;
   if(!active||$('.pk-editing'))return;
   if(repeat&&browsing()){if(Date.now()-wheelAt<190)return;wheelAt=Date.now()}
   if(browsing()&&['up','down','left','right'].includes(b)){navigate(b);return}
@@ -2976,6 +3016,7 @@ window.addEventListener('wheel',e=>{
  wheelAt=Date.now();step(Math.sign(e.deltaY));
 });
 function live(){
+ if(book.active&&active)book.paint();
  if(!active||document.hidden)return;
  Spotlight.tick();
  Cover.tick();
@@ -3023,6 +3064,212 @@ function live(){
  if(mode==='news'&&notifications().some(a=>a.fresh))$('header strong').textContent='Activity · New';
 }
 window.addEventListener('resize',sizePhotos);setInterval(live,1900);setInterval(()=>{if(!document.hidden)checkClock()},30000);
+
+// Fieldbook Wide. Three native-width panels in one phone-host frame.
+// The laptop compositor reads each panel by UV. Mobile pages never opt in.
+const book = (function(){
+ let wide=false,held=false,savedField=null,sid='',moving=false;
+ let hovered=null,location5=null;
+ function pointer(data){
+  if(!wide||held||data.id!==sid||!Number.isFinite(data.x)||!Number.isFinite(data.y))return;
+  // Keep the last position in surface coordinates when a render rebuilds the sidebar.
+  // Replay only the hover state. A click or wheel action is never replayed.
+  const replay=data===location5;
+  if(!replay)location5={id:sid,x:data.x,y:data.y};
+  const x=data.x,y=data.y,f=Math.min(innerWidth/690,innerHeight/1206);
+  const el=document.elementFromPoint((x<228?x:x<916?x-228:x-916+230)*f,(y+(x<228||x>=916?604:0))*f);
+  const target=el?.closest('button,input,textarea,select,[data-fb],[data-act],[data-book],[data-tab],[data-i],a[href]');
+  if(!replay && (x||y)){
+   const i=x<228?0:x<916?1:2;
+   if(i===1||target?.dataset?.book||data.click||data.scroll)focusPane(i,0,target?.dataset?.book);
+  }
+  if(hovered!==target){
+   hovered?.classList.remove('fbHover');
+   hovered=target;
+   target?.classList.add('fbHover');
+  }
+  if(Number.isFinite(data.scroll)&&data.scroll){
+   if(column===1&&browsing()&&document.querySelector("main.stream")){forgetHover();step(-Math.sign(data.scroll));return}
+   if(column!==1){forgetHover();focusPane(column,-Math.sign(data.scroll));return}
+   for(let node=el;node && node!==document.body;node=node.parentElement){
+    if(node.scrollHeight>node.clientHeight+1 && /auto|scroll/.test(getComputedStyle(node).overflowY)){
+     node.scrollBy({top:-data.scroll*83,behavior:"auto"});
+     requestAnimationFrame(()=>{if(location5)pointer(location5)});
+     break;
+    }
+   }
+  }
+  if(data.click&&target&&!target.disabled)target.click()
+ }
+ const panel=document.createElement('aside'),stats=document.createElement('aside');
+ const css=document.createElement('style');css.textContent=".fbWide .fbHover{outline:3px solid #3794ff!important;outline-offset:-3px;transition:outline-color .14s,background .14s;filter:brightness(1.08)}html.fbWide,html.fbWide body{overflow:hidden!important;background:#fefefe;margin:0;padding:0}\n.fbWide body{width:690px!important;height:1206px!important;display:block;position:relative;overflow:hidden;transform:none!important}\n.fbWide #root,.fbWide #app{width:688px;height:600px;overflow:hidden;position:absolute;left:0;top:0}\n.fbWide #fbSide,.fbWide #fbStats{box-sizing:border-box;position:absolute;top:604px;left:0;width:228px;height:600px;overflow:hidden;display:flex;flex-direction:column;padding:27px 18px 21px;gap:5px;line-height:1.3}\n.fbWide #fbStats{left:230px;width:244px;padding:24px 19px}\n.fbWide [data-book]{position:relative;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;padding:11px 12px;display:flex;align-items:center;gap:12px;transition:background .16s,transform .16s,box-shadow .16s}\n.fbWide [data-book]:is(:hover,.fbPick){transform:translateX(3px);box-shadow:0 0 0 2.5px #339bff inset;background:#1687fa22}\n.fbWide [data-book]:active{transform:scale(.98)}\n.fbWide .fbCap{font:700 11px/1.3 \"Segoe UI\",sans-serif;text-transform:uppercase;letter-spacing:1.7px;margin:16px 0 7px}\n.fbWide .fbPush{margin-top:auto}\n.fbWide .fbLine{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:14px;padding:11px 0;border-bottom:1px solid #7893ae34}\n.fbWide .fbWho{display:flex;align-items:center;gap:10px;margin-bottom:13px;overflow:hidden}\n.fbWide .fbWho div{min-width:0}\n.fbWide .fbWho b,.fbWide .fbWho small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.fbWide .fbWho b{font-size:16px}.fbWide .fbWho small{font-size:13px;opacity:.73;margin-top:2px}\n.fbWide #status,.fbWide nav{display:none!important}\n.fbWide #toast,.fbWide #note{position:absolute;inset:auto auto 26px 344px;width:max-content;max-width:490px;transform:translateX(-50%);z-index:50}\n.fbWide :is(button,.row,.cta,[data-i]){transition:background-color .14s,box-shadow .14s,transform .14s}\n.fbWide button:hover,.fbWide [data-i]:hover{box-shadow:inset 0 0 0 2px #609eee}\n.fbWide button:focus-visible{outline-offset:-3px}\n\n.fbWide #fbSide{color:#1a2130;background:#f8f9fc;border-right:1px solid #e2e6ee}\n.fbWide #fbStats{background:#fafbfe;border-left:1px solid #e4e6ed;color:#222633}\n.fbWide .fbLogo{font:400 39px/1.2 Word,\"Segoe Script\",cursive;letter-spacing:-1.5px;margin:2px 8px 30px}\n.fbWide .fbCap{color:#7d8999}\n.fbWide [data-book].selected{color:var(--accent);background:var(--wash)}\n.fbWide .fbWho .avatar{width:43px;height:43px;flex:none}\n.fbWide .fbPush{color:#626a7e;font-size:13px;line-height:1.65;padding:0 8px}\n.fbWide .fbReach{font-weight:700;font-size:32px;letter-spacing:-1px}\n.fbWide .fbGraph{margin:3px 0 18px;padding:18px 16px;background:linear-gradient(145deg,var(--accent),color-mix(in srgb,var(--accent) 62%,#37174f));color:white;border-radius:18px}\n.fbWide .fbGraph small{color:white!important;font-size:13px;display:block;line-height:1.6;opacity:.92}\n.fbWide .fbGraph .fbLine{margin-top:12px;padding:12px 0 0;border-top:1px solid #ffffff40;border-bottom:0}\n.fbWide .fbTitle{display:flex;padding:0 25px;align-items:center;justify-content:space-between;font-size:22px;font-weight:700;letter-spacing:-.35px;flex:none;height:66px;border-bottom:1px solid #e6e8ee}\n.fbWide .fbTitle span{font-size:14px;font-weight:500;letter-spacing:0;color:#778094}\n.fbWide .stream{min-height:0;flex:1;display:flex;flex-direction:column;background:white;overflow:hidden;padding:0}\n.fbWide .stream .snap{display:grid;grid-template-columns:390px minmax(0,1fr);align-items:stretch;height:400px;gap:0;margin:15px 0 0;padding:0 18px;flex:none}\n.fbWide .stream .squareShot{display:block;height:390px;max-height:none;width:390px;align-self:center;border-radius:17px;overflow:hidden;position:relative}\n.fbWide .stream .meta{height:100%;min-width:0;padding:23px 4px 12px 18px!important;gap:14px!important;justify-content:flex-start}\n.fbWide .stream .meta p{font-size:17px;-webkit-line-clamp:8!important;line-height:1.37}\n.fbWide .stream .numbers{flex-wrap:wrap;padding:13px 0;margin-top:auto;font-size:16px;gap:7px}\n.fbWide .by b{max-width:151px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}\n.fbWide .stream .peek,.fbWide .endcap{display:none}\n.fbWide .fbTips{font-size:14px;color:#697281;border-top:1px solid #e4e7ec;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:auto 24px 0;padding:16px 3px;flex:none}\n.fbWide .fbTips strong{font-size:15px;color:#212735}\n.fbWide #root>header{height:62px;min-height:62px;padding-inline:24px}\n.fbWide #root>main:not(.stream){padding-left:27px;padding-right:27px;scroll-padding:14px}\n.fbWide .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}\n.fbWide .tile{border-radius:9px}\n.fbWide .identity .row{margin-top:12px}\n.fbWide .wideImage{max-height:260px;object-fit:contain}\n.fbWide .composePreview{max-width:340px;margin:auto}\n.fbWide #root main.pad{padding-top:20px}\n.fbWide .avatar{overflow:hidden}\n";
+ panel.id='fbSide';stats.id='fbStats';
+ // Keep one independent row selection per side. The centre belongs to the
+ // app itself, so it keeps its post, scroll position or form while you browse.
+ let column=1;
+ const picked=[null,null,null],centre=document.querySelector('#root,#app');
+ const pane=i=>[panel,centre,stats][i];
+ const options=i=>i===1?[]:[...pane(i).querySelectorAll('[data-book]')];
+ const index=i=>{
+  const list=options(i);
+  let j=list.findIndex(e=>e.dataset.book===picked[i]);
+  if(j<0)j=Math.max(0,list.findIndex(e=>e.classList.contains('selected')));
+  return j
+ };
+ function mark(){
+  document.documentElement.classList.toggle("fbCenter",column===1);
+  for(const i of [0,1,2]){
+   const active=!held&&column===i;
+   pane(i).classList.toggle('fbPaneActive',active);
+   if(i===1)continue;
+   const at=index(i),list=options(i);
+   list.forEach((el,j)=>el.classList.toggle('fbPick',active&&j===at));
+   if(active&&list[at]){
+    const box=pane(i),r=box.getBoundingClientRect(),b=list[at].getBoundingClientRect();
+    if(b.top<r.top+8)box.scrollTop-=(r.top+8-b.top)/Math.min(innerWidth/690,innerHeight/1206);
+    if(b.bottom>r.bottom-8)box.scrollTop+=(b.bottom-r.bottom+8)/Math.min(innerWidth/690,innerHeight/1206);
+   }
+  }
+ }
+ function focusPane(i,step=0,k=null){
+  if(!wide||held||i<0||i>2)return;
+  const list=options(i);
+  if(i!==1&&!list.length)return;
+  column=i;
+  if(list.length) picked[i]=k||list[(index(i)+step+list.length)%list.length].dataset.book;
+  mark()
+ }
+ function forgetHover(){
+  hovered?.classList.remove('fbHover');hovered=null;location5=null
+ }
+ function routeMessage(e){
+  if(!wide)return;
+  const m=e.data||{};
+  if(m.t!=='key'&&m.t!=='pad')return;
+  const b=m.t==='pad'?m.b:({37:'left',38:'up',39:'right',40:'down',13:'a',8:'b',27:'b'})[m.vk];
+  const eat=()=>{e.stopImmediatePropagation?.();e.preventDefault?.()};
+  if(held){eat();return}
+  if(!b){if(column!==1)eat();return}
+  if(column===1&&(mode==='keyboard'||mode==='onAir'||document.querySelector('[data-pk-editing="1"]')))return;
+  const dx=b==='left'?-1:b==='right'?1:0;
+  const dy=b==='up'?-1:b==='down'?1:0;
+  if(dx||dy)forgetHover();
+  if(dx){
+   if(column===1&&(['compose','edit','revise','reply','confirm','withdraw','review'].includes(mode)||!!document.querySelector('main .grid .pk-focus,main .tile.pk-focus,main input.pk-focus,main select.pk-focus,main textarea.pk-focus')))return;
+   eat();
+   // A held horizontal direction never skips straight across the middle.
+   if(!m.r&&!m.repeat)focusPane(column+dx);
+   return
+  }
+  if(column===1)return;
+  eat();
+  if(dy)focusPane(column,dy);
+  else if(b==='b')focusPane(1);
+  else if(b==='a'&&!m.r&&!m.repeat)choose(options(column)[index(column)]?.dataset.book)
+ }
+ css.textContent+='\n.fbWide #fbStats,.fbWide #fbSide{overflow-y:auto;scrollbar-width:none}.fbWide #fbStats>*,.fbWide #fbSide>*{flex-shrink:0}.fbWide #fbSide::-webkit-scrollbar,.fbWide #fbStats::-webkit-scrollbar{display:none}.fbWide #fbStats.fbPaneActive,.fbWide #fbSide.fbPaneActive{box-shadow:inset 0 0 0 3px #1687fa70}.fbWide .fbPaneActive:is(#root,#app)::after{content:"";position:absolute;inset:0;z-index:18;pointer-events:none;box-shadow:inset 0 0 0 3px #1687fa65}.fbWide .fbPick{box-shadow:inset 0 0 0 3px #1687fa!important;background:#1687fa22!important}.fbWide #fbStats [data-book]{min-height:38px;padding:8px 10px}.fbWide #fbStats .fbHelp{font-size:13px}.fbWide:not(.fbCenter) .pk-focus{outline:none!important}';
+ css.textContent+="\n.fbWide body{--hair:#dfe4ef;--focus:#387bfb}\n.fbWide :is(#fbSide,#fbStats){font-family:'Segoe UI',sans-serif;isolation:isolate;scrollbar-width:none}\n.fbWide :is(#fbSide,#fbStats).fbPaneActive{box-shadow:inset 0 3px var(--focus),inset 0 -3px var(--focus)}\n.fbWide .fbPaneActive:is(#root,#app)::after{box-shadow:none;border:0;top:0;right:0;left:0;height:3px;background:linear-gradient(90deg,transparent,var(--focus) 44%,var(--focus) 56%,transparent)}\n.fbWide :is(#fbSide,#fbStats) [data-book]{border-radius:11px;transition:box-shadow .12s,background .12s,transform .12s}\n.fbWide :is(#fbSide,#fbStats) [data-book].fbPick{box-shadow:inset 0 0 0 2.5px var(--focus)!important;transform:translateX(2px)}\n.fbWide .fbCap{font:700 11px/1.2 'Segoe UI',sans-serif;letter-spacing:1.4px}\n.fbWide :is(#fbSide,#fbStats) .fbHover,.fbWide .fbTips .fbHover{outline:2px solid var(--focus)!important;outline-offset:-2px;filter:none}\n.fbWide #fbSide .fbPush,.fbWide #fbStats .fbPush{font-size:13px;line-height:1.65}\n\n.fbWide body{--focus:#8450c7;--peach:#f05270;--plum:#7133ac;--ink:#211d30}\n.fbWide #fbSide{padding:24px 16px 20px;color:var(--ink);background:radial-gradient(ellipse 310px 290px at 0% -8%,#ffdfec,transparent),linear-gradient(165deg,#fff 36%,#f5f3fc 95%);border-right:1px solid #e6e1ef;gap:5px}\n.fbWide #fbSide .fbLogo{display:flex;align-items:center;font-size:30px;letter-spacing:-1px;gap:10px;margin:0 3px 22px}\n.fbWide .fbBrand{width:36px;height:36px;flex:none;border-radius:11px;background:radial-gradient(at 0 100%,#ffc355,#fe5968 37%,#cb3494 62%,#7043bc);color:white;display:grid;place-items:center;box-shadow:0 3px 10px #db386930}\n.fbWide #fbSide [data-book]{min-height:44px;font-size:15px;padding:11px 12px;gap:13px}\n.fbWide #fbSide .fbCap{padding:0 12px;margin:2px 0 7px}\n.fbWide .fbCap{color:#766e89}\n.fbWide #fbSide [data-book=\"goLive\"]{margin-top:16px}\n.fbWide #fbSide [data-book=\"goLive\"]:before{content:\"\";position:absolute;top:-11px;left:12px;right:12px;height:1px;background:#e4dfef}\n.fbWide [data-book].selected{background:linear-gradient(110deg,#fbe4ee,#eee6ff);color:#85276f;font-weight:700}\n.fbWide #fbSide .selected:after{content:\"\";width:6px;height:6px;border-radius:9px;background:#d33784;margin-left:auto}\n.fbWide #fbSide .fbPush{border-top:1px solid #e0ddec;padding:14px 7px 0;display:grid;grid-template-columns:48px 1fr;align-items:center;gap:6px 12px;color:#51495f}\n.fbWide kbd{font:600 13px/20px 'Segoe UI',sans-serif;background:white;border:1px solid #dfdbe9;border-bottom-width:2px;border-radius:6px;text-align:center}\n.fbWide #fbStats{padding:22px 17px 17px;background:linear-gradient(180deg,#faf9fe,#fff);color:var(--ink);gap:3px;border-left:1px solid #e8e4ef}\n.fbWide .fbWho{margin:1px 3px 9px;padding:3px 2px;gap:13px}\n.fbWide .fbWho .avatar{border:2px solid white;box-shadow:0 0 0 2px #e14886}\n.fbWide #fbStats .fbCap{margin:12px 5px 6px}\n.fbWide #fbStats [data-book]{font-size:15px;padding:8px 7px;gap:12px;min-height:39px}\n.fbWide #fbStats [data-book] svg{color:#72529c}\n.fbWide .fbGraph{isolation:isolate;overflow:hidden;position:relative;background:radial-gradient(ellipse at 120% 0%,#ff9d62 0%,#f64480 32%,transparent 77%),linear-gradient(145deg,#6a31b3,#40216b);border:1px solid #89217b38;box-shadow:0 8px 17px #682d9727,inset 0 1px #ffffff30;border-radius:17px;padding:15px 15px 14px;margin:4px 0 15px;line-height:1.14}\n.fbWide .fbGraph:before{content:\"\";position:absolute;inset:-65px -70px auto auto;width:180px;height:120px;border:1px solid #ffffff38;border-radius:100%;box-shadow:0 0 0 8px #ffffff12,0 0 0 16px #ffffff12,0 0 0 24px #ffffff12,0 0 0 32px #ffffff12;transform:rotate(-45deg);z-index:-1}\n.fbWide .fbGraph .fbReach{font-size:33px;margin-bottom:4px}\n.fbWide .fbGraph .fbLine{margin-top:14px;font-size:13px}\n.fbWide #fbStats .fbPush{position:relative;padding:11px 14px;background:linear-gradient(115deg,#e5f6f3,#f1f9f5);color:#24655a;border-radius:13px;border:1px solid #d5ebe6;font-size:13px}\n.fbWide #fbStats .fbPush b{display:block;font-size:19px;letter-spacing:-.45px;line-height:1.23;color:#10453e}\n.fbWide #root{background:#f5f5fa;color:var(--ink)}\n.fbWide #root .fbTitle{height:71px;position:relative;background:white;border-bottom:1px solid #e6e5ef;font-size:24px;padding:0 24px}\n.fbWide #root .fbTitle span{color:#615771;text-align:center;font-size:13px;border-radius:16px;background:#f5f2fa;padding:7px 13px;font-weight:600}\n.fbWide #root .stream{background:linear-gradient(160deg,#fafafd,#f0eef6);padding:0 16px;justify-content:center}\n.fbWide #root .stream .snap{border:1px solid #e3e1ea;box-shadow:0 5px 16px #37215e0e;border-radius:22px;overflow:hidden;background:#fff;padding:11px;margin:0;height:419px;grid-template-columns:395px minmax(0,1fr);width:100%;outline:0!important}\n.fbWide #root .stream .snap.fbHover{box-shadow:0 4px 17px #37215e15,0 0 0 2px #8c68d1}\n.fbWide #root .stream .squareShot{height:395px;width:395px;max-height:none;border-radius:14px}\n.fbWide #root .stream .meta{padding:10px 6px 6px 17px!important;gap:11px!important;min-width:0;overflow:hidden}\n.fbWide #root .stream .by{padding-bottom:14px;border-bottom:1px solid #efedf3;display:flex;align-items:center;flex-wrap:wrap;gap:5px;text-align:left;flex-shrink:0}\n.fbWide #root .stream .by b{font-size:15px;max-width:142px}\n.fbWide #root .stream .by .avatar{width:32px;height:32px}\n.fbWide #root .stream .meta p{font-size:16px;line-height:1.39;color:#322e40;overflow:hidden;min-height:0;margin:0;text-align:left}\n.fbWide #root .stream .numbers{flex:none;display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 7px;align-items:center;justify-content:start;font-size:15px;color:#574b67;padding:13px 0 0;border-top:1px solid #ece8f2}\n.fbWide #root .stream .numbers>svg:first-child{color:#d93271}\n.fbWide #root .stream .viewMetric{display:flex;align-items:center;grid-column:1/-1;margin:4px 0 0;font-size:14px;color:#645973;gap:7px}\n.fbWide #root .stream .viewMetric:after{content:'views';font-size:14px}\n.fbWide .fbTips{height:67px;padding:0 19px;margin:0;background:white;gap:9px;justify-content:flex-start;border-color:#e7e5ee}\n.fbWide .fbTips [data-fb]{display:flex;align-items:center;justify-content:center;min-width:40px;height:38px;padding:0 12px;border-radius:11px;font-size:14px;font-weight:600;gap:7px;background:#f4f2f8;color:#3d3650;cursor:pointer;transition:filter .17s,transform .14s}\n.fbWide .fbTips .fbHover{transform:translateY(-2px)}\n.fbWide .fbTips [data-fb=\"prev\"]{margin-left:auto;font-size:19px}\n.fbWide .fbTips [data-fb=\"next\"]{background:linear-gradient(110deg,#9a379a,#693bc1);color:white;padding:0 17px}\n.fbWide .fbTips [data-fb].liked{background:#ffebf1;color:#ca225f}\n.fbWide #root>main:not(.stream){background:white}\n.fbWide #root .grid{gap:8px}\n.fbWide #root .tile{border-radius:12px}\n.fbWide #root>header{border-bottom:1px solid #eae5f0;background:#fff}\n";
+ function scaleWide(){document.body.style.zoom=String(Math.min(innerWidth/690,innerHeight/1206))}
+ function paint(){
+  if(!wide)return;
+  viewWide(panel,stats);
+  mark();
+  if(location5&&!held)pointer(location5);
+ }
+ const guard=e=>{if(held||(column!==1&&!e.target?.closest?.('[data-book]'))){e.preventDefault();e.stopImmediatePropagation()}};
+ for(const name of ['click','submit','change','input','phone-back'])window.addEventListener(name,guard,true);
+ // This SDK exposes a frozen API. Keep keyboard editing local to the foreground window.
+ const editWatch=new MutationObserver(records=>{
+  if(!held)return;
+  for(const {target} of records)if(target.dataset.pkEditing==='1'){
+   target.dataset.pkEditing='';target.classList.remove('pk-editing');
+  }
+ });
+ function freeze(v){
+  if(held===v)return;
+  held=v;
+  if(v){
+
+   savedField=document.querySelector('[data-pk-editing="1"]');
+   if(savedField){savedField.dataset.pkEditing='';savedField.classList.remove('pk-editing')}
+   editWatch.observe(document.body,{attributes:true,attributeFilter:['data-pk-editing'],subtree:true});
+  }else{
+
+   editWatch.disconnect();
+   if(savedField?.isConnected){savedField.dataset.pkEditing='1';savedField.classList.add('pk-editing');savedField.focus({preventScroll:true})}
+   savedField=null;
+  }
+ }
+ function mount(data){
+  if(!data?.id)return;
+  if(!wide){
+   sid=data.id;wide=true;
+   document.head.append(css);document.body.append(panel,stats);
+   document.documentElement.classList.add('fbWide');scaleWide();window.addEventListener('resize',scaleWide);
+   const watch=new MutationObserver(()=>{if(!moving){moving=true;requestAnimationFrame(()=>{moving=false;paint()})}});
+   watch.observe(document.querySelector('#root,#app'),{childList:true});
+   paint();requestAnimationFrame(()=>{paint();requestAnimationFrame(()=>pk.emit('fieldbook.wide',sid))});
+  }else if(data.id===sid)pk.emit('fieldbook.wide',sid);
+ }
+ function choose(t){
+  if(!t||!wide)return;
+  forgetHover();freeze(false);focusPane(1);actionWide(t);paint();
+ }
+ function control(data){
+  if(!wide||data.id!==sid)return;
+  if(data.cmd==='hold')freeze(true);
+  if(data.cmd==='resume')freeze(false);
+  if(data.cmd==='pane'){freeze(false);forgetHover();focusPane(data.dir<0?0:2)}
+  if(data.cmd==='rail'){
+   freeze(false);
+   if(data.dir===0){choose(options(column)[index(column)]?.dataset.book);return}
+   focusPane(0,column===0?data.dir:0)
+  }
+  paint();
+ }
+ for(const pane of [panel,stats])pane.addEventListener('click',e=>choose(e.target.closest('[data-book]')?.dataset.book));
+ if(pk){
+  pk.on('fieldbook.pointer',pointer);pk.on('fieldbook.surface',mount);pk.on('fieldbook.window',control);
+  window.chrome?.webview?.addEventListener('message',routeMessage,true);
+ }
+ return {get active(){return wide},get held(){return held||column!==1},paint};
+})();
+
+function viewWide(panel,stats){
+ if(!active||!u?.profile||!root.querySelector('main'))return;
+ const who=u.profile,st=Social.stats(u),feed=browsing(),tabs=[['feed','home','Home'],['discover','eye','Explore'],['new','plusbox','Create post'],['news','heart','Activity'],['profile','person','My profile'],['goLive','cast','Go live'],['inbox','chat','Sponsorships']];
+ const row=([key,svg,title])=>'<div data-book="'+key+'" class="'+((feed&&tabKeys[tabsAt]===key)||(!feed&&mode===key)?'selected':'')+'">'+icon(svg,21)+title+'</div>';
+ panel.innerHTML='<div class="fbLogo"><span class="fbBrand"><svg width="26" height="26" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M16 8h2"/></svg></span>Snapmatic+</div><div class="fbCap">Community</div>'+tabs.map(row).join('')+'<div class="fbPush"><kbd>← →</kbd>Panels<kbd>↑ ↓</kbd>Browse<kbd>Enter</kbd>Open</div>';
+ stats.innerHTML='<div class="fbWho">'+avatar(who)+'<div><b>'+h(who.name)+'</b><small>@'+h(who.handle)+'</small></div></div><div class="fbCap">Your audience</div><div class="fbGraph"><div class="fbReach">'+h(format(st.fans))+'</div><small>Followers</small><div class="fbLine"><span>30-day views</span><b>'+h(format(Social.reach30(Shares.page())))+'</b></div></div><div class="fbCap">Creator tools</div>'+[['analytics','views','Insights'],['income','more','Earnings'],['partners','eye','Brands'],['creators','person','Influencers']].map(row).join('')+'<div class="fbPush">Available balance<br><b>'+h(Wallet.label())+'</b></div>';
+ const stream=root.querySelector('main.stream');
+ if(stream&&!root.querySelector('.fbTitle')){
+  stream.insertAdjacentHTML('beforebegin','<div class="fbTitle">'+(mode==='feed'?'Home':'Explore')+'<span>Post '+(cursor+1)+' of '+timeline().length+'</span></div>');
+  const item=timeline()[cursor];
+  const tips=document.createElement('div');
+  tips.className='fbTips';
+  const link=(key,content,extra='')=>'<span data-fb="'+key+'" class="'+extra+'">'+content+'</span>';
+  const canReact=item&&!item.private&&getPost(item.id);
+  tips.innerHTML=(canReact?link('like',icon('heart',18,!!item.liked)+(item.liked?'Liked':'Like'),item.liked?'liked':'')+link('comment',icon('chat',18)+'Comment'):'')+
+    link('open','Open post')+link('prev','↑')+link('next','Next post ↓');
+  tips.addEventListener('click',e=>{
+   if(book.held||!active||!browsing()||timeline()[cursor]?.id!==item?.id)return;
+   const k=e.target.closest('[data-fb]')?.dataset.fb;
+   if(k==='like'&&canReact){canReact.liked=!canReact.liked;save();draw('post:'+item.id)}
+   else if(k==='comment'&&canReact){go('post','reply',item.id);enterReply()}
+   else if(k==='open')act('view');
+   else if(k==='prev'||k==='next')step(k==='next'?1:-1);
+  });
+  stream.after(tips);
+
+ }
+ sizePhotos();
+}
+function actionWide(key){
+ if(!active||!root.querySelector('main'))return;
+ if(['keyboard','compose','edit','revise','reply','confirm','withdraw','review','onAir'].includes(mode)||fieldNow()){note('Finish or go back first');return}
+ if(['feed','discover','new','news','profile','income','analytics','creators','partners','inbox','goLive'].includes(key))act(key)
+}
+
 open().catch(e=>{if(pk)pk.log('Start error: '+e.message);root.textContent='Could not open. Close and reopen Snapmatic+.'});
 
 

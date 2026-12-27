@@ -2,6 +2,12 @@
 
 The round **Snapmatic+** tile opens its own feed. The game's original Snapmatic tile works separately. No F8 or right-stick shortcut is required.
 
+## Version 1.1 on the phone
+
+Home and Explore show one post per card. The counter at the top shows where you are in the feed. The row under each caption shows likes, comments and views. Use the labels at the bottom to switch tabs.
+
+If you already use version 1.0, install the **Mobile Update** from the [v1.1 release](https://github.com/xaviercurry208-create/Snapmatic-Plus/releases/tag/v1.1) with the game closed. Keep your original installation. To restore its interface, run the update’s Uninstall.cmd first. For a fresh installation, use only the full v1.1 ZIP.
+
 ## Browse and post
 
 Use the D-pad, left stick, or Up and Down arrows to scroll. Left and Right select a tab. Press A or Enter to open the selection. While viewing your current tab, A or Enter opens the post. X likes a post and Y opens its comments. Press B or Backspace to go back.

@@ -2,7 +2,15 @@
 
 The numbered release ZIP contains the full installable build. This repository keeps the app code, assets needed to identify the app, script runtime, native source, SDK scripts, notices, and installer. The prebuilt plugins, phone host, importer, WebAssembly, model weights and campaign photography are in the release ZIP.
 
-For an exact copy of the distribution, download [the full ZIP](https://github.com/xaviercurry208-create/Snapmatic-Plus/releases/download/v1.0/Snapmatic-Plus-1.0.zip). Each entry in `Files.json` is relative to the extracted release folder. Setup checks the SHA-256 of each payload file before it writes anything.
+For an exact copy of the distribution, download [the full ZIP](https://github.com/xaviercurry208-create/Snapmatic-Plus/releases/download/v1.1/Snapmatic-Plus-1.1.zip). Each entry in `Files.json` is relative to the extracted release folder. Setup checks the SHA-256 of each payload file before it writes anything.
+
+## Assemble the mobile update
+
+The [v1.1 mobile update](https://github.com/xaviercurry208-create/Snapmatic-Plus/releases/download/v1.1/Snapmatic-Plus-1.1-Mobile-Update.zip) uses the existing Phone Kit, plugins and media from v1.0. To assemble it from source, check out the v1.1 tag and preserve the original line endings.
+
+1. Create an empty folder named `Snapmatic-Plus-1.1-Mobile-Update` outside the checkout. Copy the five files in [update](../update) directly into its root.
+2. Copy `app.js`, `index.html` and `style.css` into `scripts/phone_kit/apps/snapplus` inside that folder. Use the same three app files as the full release.
+3. Compare the SHA-256 of each copied file against [the update manifest](../update/Files.json). ZIP the folder with its name as the top-level directory. The updater uses a separate installation record and backup folder so it can restore v1.0.
 
 ## Edit the code
 

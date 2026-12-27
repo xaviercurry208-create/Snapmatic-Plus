@@ -1,12 +1,15 @@
-SNAPMATIC+  1.0    |    Windows x64    |    Story mode
+SNAPMATIC+  1.1    |    Windows x64    |    Story mode
 
 Post your in-game photos, go live, build a following and withdraw
 creator earnings to your character's BuckMe account.
 
 BEFORE YOU INSTALL
 
-Use the full Snapmatic-Plus-1.0.zip from the release page.
-https://github.com/xaviercurry208-create/Snapmatic-Plus/releases/tag/v1.0
+Already have Snapmatic+ 1.0? Keep it installed. Use the smaller
+Snapmatic-Plus-1.1-Mobile-Update.zip instead and follow its instructions.
+
+For a new installation, use Snapmatic-Plus-1.1.zip from the release page.
+https://github.com/xaviercurry208-create/Snapmatic-Plus/releases/tag/v1.1
 The separate GitHub source archives leave out the model, photos and binaries.
 
 You need a working GTA VI Port Project installation, VODKA, VISE with
@@ -31,7 +34,7 @@ INSTALL
    Install.cmd. Otherwise find your folder containing vise_core.dll
    and drag that folder onto Install.cmd. Read the result.
 4. Start story mode. Save a photo with the phone camera. Open the round
-   Snapmatic+ icon, choose the plus tab and select a picture. Add a
+   Snapmatic+ icon, choose New post and select a picture. Add a
    caption or tag a brand, then choose Share.
 
 Left and Right switch tabs. Up and Down scroll. A or Enter selects.

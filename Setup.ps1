@@ -1,4 +1,4 @@
-# Snapmatic+ 1.0 for Windows PowerShell 5.1 or later.
+# Snapmatic+ 1.1 for Windows PowerShell 5.1 or later.
 [CmdletBinding()]
 param(
  [Parameter(Mandatory=$true)][ValidateSet('Install','Uninstall')][string]$Mode,
@@ -6,8 +6,8 @@ param(
 )
 Set-StrictMode -Version 2
 $ErrorActionPreference='Stop'
-$version='Snapmatic-Plus-1.0'
-$listHash='BB23156EF9A2EED1A9090B93070A094EBB3730E5192ABA085ADE75ACA37C4873'
+$version='Snapmatic-Plus-1.1'
+$listHash='65FF9413087DE0D323F464454E1167A48FC5F662B295CE245D8C6C3D37DD17BE'
 function Read-Hash([string]$Path) {
  if([IO.File]::Exists($Path)){return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash}
  if([IO.Directory]::Exists($Path)){throw "Expected a file at $Path"}
@@ -39,7 +39,7 @@ function Copy-Checked([string]$From,[string]$To,[string]$Wanted,[string]$Before)
 }
 function Get-Backup([string]$Hash) {
  if($Hash -notmatch '^[A-Fa-f0-9]{64}$'){throw 'Invalid backup reference.'}
- return Find-Target ("Snapmatic-Plus\backup-1.0\"+$Hash+'.bak')
+ return Find-Target ("Snapmatic-Plus\backup-1.1\"+$Hash+'.bak')
 }
 function Write-Receipt($Items) {
  $json=ConvertTo-Json -InputObject ([ordered]@{release=$version;files=@($Items)}) -Depth 5
@@ -83,12 +83,12 @@ function Undo-Changes($Items,[bool]$KeepShared) {
   }
  }
  if($kept){
-  Write-Warning 'An earlier version was backed up. Its files remain in Snapmatic-Plus\backup-1.0.'
+  Write-Warning 'An earlier version was backed up. Its files remain in Snapmatic-Plus\backup-1.1.'
  }else{
   foreach($hash in $old.Keys){if((Read-Hash $old[$hash]) -eq $hash){[IO.File]::Delete($old[$hash])}}
  }
  if([IO.File]::Exists($receipt)){[IO.File]::Delete($receipt)}
- foreach($f in 'Snapmatic-Plus','Snapmatic-Plus\backup-1.0'){$folders[(Find-Target $f)]=$true}
+ foreach($f in 'Snapmatic-Plus','Snapmatic-Plus\backup-1.1'){$folders[(Find-Target $f)]=$true}
  foreach($dir in ($folders.Keys | Sort-Object Length -Descending)){
   if([IO.Directory]::Exists($dir) -and [IO.Directory]::GetFileSystemEntries($dir).Length -eq 0){
    try{[IO.Directory]::Delete($dir,$false)}catch{Write-Warning "Left directory $dir"}
@@ -113,8 +113,8 @@ function Start-Setup {
  $root=(Get-Item -LiteralPath $Runner).FullName.TrimEnd('\')
  $prefix=$root+'\'
  if($root -eq $PSScriptRoot.TrimEnd('\')){throw 'Extract the ZIP to a separate folder outside the game first.'}
- $receipt=Find-Target 'Snapmatic-Plus\installed-1.0.json'
- Write-Host "Snapmatic+ 1.0  /  $Mode"
+ $receipt=Find-Target 'Snapmatic-Plus\installed-1.1.json'
+ Write-Host "Snapmatic+ 1.1  /  $Mode"
  Write-Host $root
  foreach($proc in @(Get-Process -Name 'vodka','Snapmatic Importer' -ErrorAction SilentlyContinue)){
   if(!$proc.Path -or [IO.Path]::GetDirectoryName($proc.Path) -eq $root -or $proc.Path -eq "$root\Snapmatic-Plus\Snapmatic Importer.exe"){
@@ -122,7 +122,7 @@ function Start-Setup {
   }
  }
  if($Mode -eq 'Uninstall'){
-  if(![IO.File]::Exists($receipt)){Write-Host 'No Snapmatic+ 1.0 installation record in this folder. Nothing was removed.';return}
+  if(![IO.File]::Exists($receipt)){Write-Host 'No Snapmatic+ 1.1 installation record in this folder. Nothing was removed.';return}
   $record=Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
   if($record.release -ne $version){throw 'Different release. Use its uninstaller.'}
   $seen=@{}
@@ -146,13 +146,19 @@ function Start-Setup {
   Undo-Changes $record.files $others
   return
  }
+ # An existing installation may have a newer Phone Kit shared with other apps.
+ if(![IO.File]::Exists($receipt)){
+  foreach($marker in 'Snapmatic-Plus\installed-1.0.json','Snapmatic-Plus\installed-1.1-mobile.json','scripts\phone_kit\apps\snapplus\app.json'){
+   if([IO.File]::Exists((Find-Target $marker))){throw 'Snapmatic+ is already installed. Keep it installed and use Snapmatic-Plus-1.1-Mobile-Update.zip for the mobile upgrade.'}
+  }
+ }
  foreach($dep in 'vise_core.dll','plugins\vise-luau.asi','scripts\lib\ui_kit_draw.luau','scripts\lib\vise_helpers.luau'){
   if(![IO.File]::Exists((Join-Path $root $dep))){throw "Install VISE with Luau and its libraries first. Missing $dep"}
  }
  $plan=@()
  foreach($name in $manifest.Keys){
   $from=Join-Path $PSScriptRoot $name
-  if((Read-Hash $from) -ne $manifest[$name]){throw "Missing or changed $name. Extract the full Snapmatic-Plus-1.0.zip from Releases."}
+  if((Read-Hash $from) -ne $manifest[$name]){throw "Missing or changed $name. Extract the full Snapmatic-Plus-1.1.zip from Releases."}
   $existing=Read-Hash (Find-Target $name)
   if($existing -eq $manifest[$name]){continue}
   if($existing -and $name -like '*\Followers.txt'){Write-Host 'Keeping existing follower settings.';continue}

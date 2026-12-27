@@ -733,3 +733,108 @@ button.winDate{width:calc(100% - 24px);margin:0 12px;gap:11px;padding:12px 4px}
 .newOwner svg{width:4.9cqw;height:4.9cqw;color:#a8edca}
 .tile .soldPhoto .soldSeal{font-size:8cqw;letter-spacing:.2cqw;right:6%;padding:3cqw 5cqw;border-radius:2cqw}
 .peek .soldSeal,.mini .soldSeal,.statPhoto .soldSeal{display:none}
+
+/* Mobile 1.1. Portrait version of the Fieldbook community and creator panels. */
+.mHeader{display:none}
+html:not(.fbWide){--paper:#fcfbff;--ink:#221c31;--line:#e8e4ef;--mist:#f3eff9;--muted:#6d657e;--sun:#cd3284;--lilac:#f3edfc;--rose:#b62170;--violet:#7133ac;--lens:radial-gradient(ellipse at 0 110%,#ffc055,#fe5968 36%,#cb3494 63%,#7043bc);--audience:radial-gradient(ellipse at 110% -15%,#ffaf68,#f64480 36%,transparent 76%),linear-gradient(143deg,#7931b7,#40216b);--ribbon:linear-gradient(112deg,#ae2988,#853ac2)}
+html:not(.fbWide) body{background:#f7f6fd}
+html:not(.fbWide) #root{background:linear-gradient(150deg,#fff3fa,#faf9ff 35%,#f1eff9)}
+html:not(.fbWide) .mHeader,html:not(.fbWide) header{display:flex;align-items:center;min-height:51px;flex:0 0 51px;padding:0 13px;gap:8px;background:linear-gradient(115deg,#ffeaf4 0%,white 58%);border-bottom:1px solid #e9e4f2}
+html:not(.fbWide) .mLens{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:var(--lens);box-shadow:0 3px 8px #bb27652b;color:white}
+html:not(.fbWide) .brand{display:flex;align-items:baseline;color:#241b36;font:400 29px/1 Word,"Segoe Script",cursive;letter-spacing:-.5px}
+html:not(.fbWide) .brand em{font:650 19px Snap,sans-serif;margin-left:1px}
+html:not(.fbWide) .mWhere{margin-left:auto;font-weight:680;font-size:14px}
+html:not(.fbWide) .mIndex{font-size:12px;font-weight:620;font-variant-numeric:tabular-nums;color:#685584;border-radius:14px;background:#f3effa;padding:5px 9px}
+html:not(.fbWide) .right{gap:6px}
+html:not(.fbWide) header strong{font-size:18px;font-weight:680}
+html:not(.fbWide) nav{flex:0 0 58px;height:58px;padding:5px 5px 4px;gap:2px;border-top:1px solid #e6e2f1;background:#fff;box-shadow:0 -2px 12px #61479608}
+html:not(.fbWide) nav .nav{width:auto;min-width:0;flex:1 1 0;height:100%;gap:3px;display:flex;align-items:center;justify-content:center;font:550 10.7px/1.04 Snap,sans-serif;color:#6e667e;border-radius:14px;padding:0;position:relative}
+html:not(.fbWide) nav .nav:before{content:attr(aria-label);order:2}
+html:not(.fbWide) nav .nav svg{width:21px;height:21px}
+html:not(.fbWide) nav .nav:is(.pk-focus,.chosen,:focus-visible),html:not(.fbWide) nav:not(:has(.chosen,.pk-focus,:focus-visible)) .nav.on{color:#952976;background:linear-gradient(112deg,#ffe5f0,#efe7ff);font-weight:700;opacity:1}
+html:not(.fbWide) nav .nav:is(.on,.pk-focus,.chosen,:focus-visible):after{display:none}
+html:not(.fbWide) nav .nav[data-act="new"] svg{width:35px;height:25px;padding:2px 7px;background:var(--ribbon);border-radius:9px;box-shadow:0 2px 5px #83236822;color:white;margin-top:-3px}
+html:not(.fbWide) nav .nav .dot{top:4px;right:15px;border:1px solid white;background:#fe4779}
+html:not(.fbWide) body:is([data-view=profile],[data-view=news],[data-view=feed],[data-view=discover]) #toast{bottom:66px}
+/* One portrait card keeps the author, image and actions in the safe area. */
+html:not(.fbWide) main.stream{padding:9px 10px 11px;background:transparent;gap:0;min-height:0}
+html:not(.fbWide) .stream :is(.peek,.endcap,.previous){display:none}
+html:not(.fbWide) main.stream button.snap,html:not(.fbWide) main.stream button.snap.pk-focus{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;flex:1;min-height:0;height:auto;gap:0;padding:9px 10px 0;overflow:hidden;border-radius:21px;border:1px solid #e5dfee;box-shadow:0 4px 12px #49316c10;background:white;outline:none;color:var(--ink)}
+html:not(.fbWide) main.stream .snap:after{display:none}
+html:not(.fbWide) .stream .snap .meta{display:contents}
+html:not(.fbWide) .stream .snap .by{order:-1;flex:0 0 39px;align-items:center;gap:7px;margin:0 2px;padding-bottom:8px}
+html:not(.fbWide) .stream .by b{color:#261f35;font-size:15px;font-weight:680;letter-spacing:-.15px}
+html:not(.fbWide) .stream .by .avatar{width:28px;height:28px;box-shadow:0 0 0 1.5px white,0 0 0 2.8px #e35191;margin-right:3px}
+html:not(.fbWide) .verifiedIcon{color:#883bb2}
+html:not(.fbWide) .stream .verifiedIcon{width:17px;height:17px;margin-left:-3px}
+html:not(.fbWide) .stream .by small{background:#f2edfb;color:#644687;padding:4px 8px;border-radius:14px;font-size:11.5px}
+html:not(.fbWide) .stream .snap .squareShot{border-radius:13px;overflow:hidden;flex:0 1 auto;width:100%;height:auto;aspect-ratio:1;min-height:0;max-height:none;background:#eeeaf5;position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);margin-bottom:8px}
+html:not(.fbWide) .stream .meta p{margin:0;padding:0 2px;color:#332b3e;font:420 15.4px/1.29 Snap,sans-serif;letter-spacing:-.07px;flex-shrink:0;-webkit-line-clamp:3}
+html:not(.fbWide) .stream .meta:has(:is(.sponsorTag,.viaVine,.dzcNames)) p{-webkit-line-clamp:2}
+html:not(.fbWide) .stream .meta:has(.viaVine):has(.sponsorTag) p{-webkit-line-clamp:1}
+html:not(.fbWide) .stream .meta :is(.sponsorTag,.viaVine,.dzcNames){padding:0 2px;margin:0 0 4px;font-size:12.5px;line-height:1.2;max-height:30px;overflow:hidden;color:#873b85;font-weight:590;flex-shrink:0}
+html:not(.fbWide) .stream .meta .sponsorTag{color:#196555}
+html:not(.fbWide) .stream .numbers{flex:0 0 43px;margin-top:auto;border-top:1px solid #eeeaf4;gap:5px;padding:0 3px;font:590 14.2px/1 Snap,sans-serif;letter-spacing:-.1px;font-variant-numeric:tabular-nums}
+html:not(.fbWide) .numbers svg{width:20px;height:20px;color:#794d95}
+html:not(.fbWide) .numbers [data-quick]{cursor:pointer}
+html:not(.fbWide) .numbers .viewMetric{font-size:14px;color:#695a79;font-weight:550}
+html:not(.fbWide) .numbers.mLiked [data-quick=like]{color:#d42870}
+html:not(.fbWide) .numbers svg:nth-of-type(2){margin-left:14px}
+/* Creator profile and tool cards */
+html:not(.fbWide) body[data-view=profile] .cover{height:90px;background:var(--audience)}
+html:not(.fbWide) body[data-view=profile] .cover:has(.sun):after,html:not(.fbWide) .homeViews:before{position:absolute;content:"";top:-52px;right:-18px;width:153px;height:92px;transform:rotate(-33deg);border:1px solid #ffffff42;box-shadow:0 0 0 9px #ffffff14,0 0 0 18px #ffffff14,0 0 0 27px #ffffff14,0 0 0 36px #ffffff14;border-radius:100%;pointer-events:none}
+html:not(.fbWide) body[data-view=profile] .cover :is(.hills,.sun){display:none}
+html:not(.fbWide) .identity{padding:0 13px 12px;background:white}
+html:not(.fbWide) .identity .avatar.big{width:78px;height:78px;box-shadow:0 0 0 2px #e24a86;background:var(--lens);color:white}
+html:not(.fbWide) .identity .totals{font-size:12px;color:#696076;gap:5px}
+html:not(.fbWide) .identity .totals b{font-size:17.5px;color:#231c35}
+html:not(.fbWide) .identity .sub{color:#786c8c}
+html:not(.fbWide) .identity .homeViews,html:not(.fbWide) .identity .homeViews.pk-focus{isolation:isolate;overflow:hidden;position:relative;gap:8px;padding:13px 12px;min-height:59px;background:var(--audience);box-shadow:0 4px 13px #682d9721;color:white;border-radius:15px;text-align:left}
+html:not(.fbWide) .identity .homeViews:before{z-index:-1}
+html:not(.fbWide) .identity .homeViews b{font-size:14.5px;line-height:1.15;min-width:0}
+html:not(.fbWide) .homeViews small{font-size:12px;font-weight:510;white-space:nowrap}
+html:not(.fbWide) .revenueRow button{background:#f4effb;border:1px solid #eae3f4;color:#653f87;border-radius:11px;font-size:12.5px}
+html:not(.fbWide) .revenueRow button:first-child{background:linear-gradient(115deg,#e5f6f3,#f1f9f5);border-color:#d5ebe6;color:#166155}
+html:not(.fbWide) .revenueRow button:first-child b{color:#10453e;font-size:13px}
+html:not(.fbWide) .identity .row button{border-radius:12px}
+html:not(.fbWide) .identity button[data-act=new]{background:var(--ribbon);color:white}
+html:not(.fbWide) main .activity{background:#fff;border-bottom-color:var(--line)}
+html:not(.fbWide) main .activity.fresh{background:linear-gradient(115deg,#fff0f5,#f6f1ff)}
+html:not(.fbWide) .activity .avatar,html:not(.fbWide) .author .avatar{box-shadow:0 0 0 1px white,0 0 0 2px #e8dbee}
+html:not(.fbWide) .identity .homeViews.pk-focus{outline-color:#492469;outline-offset:1px}
+html:not(.fbWide) .author{background:#fff}
+html:not(.fbWide) article{background:#fff}
+html:not(.fbWide) .react button{border-radius:10px}
+html:not(.fbWide) main .primary{border-radius:12px}
+html:not(.fbWide) main .soft{background:#f1edf8}
+html:not(.fbWide) .grid{gap:3px}
+html:not(.fbWide) .grid .tile{border-radius:5px}
+
+html:not(.fbWide) .identity .homeViews small{color:#fff;text-shadow:0 1px 4px #40155b;background:#4c176a4f;border-radius:10px;padding:3px 6px;font-size:11.8px}
+html:not(.fbWide) .identity .homeViews b{white-space:normal;overflow-wrap:anywhere}
+html:not(.fbWide) .identity .homeViews b span{display:block;font-size:19px;line-height:1.1;letter-spacing:-.4px}
+html:not(.fbWide) .identity .homeViews b{font-size:12px;font-weight:550}
+html:not(.fbWide) .overview{position:relative;overflow:hidden;border-radius:17px;background:var(--audience);margin:2px 12px 12px;padding:14px 16px;color:white;box-shadow:0 4px 10px #682d971f}
+html:not(.fbWide) .overview p{color:#ffffffed;font-size:14px}
+html:not(.fbWide) .overview b{font-size:22px}
+html:not(.fbWide) .overview:after,html:not(.fbWide) .pay section:after{content:"";position:absolute;right:-39px;top:-74px;width:166px;height:122px;border-radius:50%;transform:rotate(-43deg);box-shadow:0 0 0 7px #ffffff18,0 0 0 15px #ffffff14,0 0 0 23px #ffffff12,0 0 0 32px #ffffff0e;pointer-events:none}
+html:not(.fbWide) .pay section{position:relative;overflow:hidden;background:radial-gradient(ellipse at 110% -8%,#2bc6a9,transparent 64%),linear-gradient(141deg,#104c50,#103935);box-shadow:0 5px 14px #0d514215}
+html:not(.fbWide) .wallet .breakdown{padding:4px 12px;background:white;border-radius:14px;border:1px solid #e4e3ee}
+html:not(.fbWide) main .activity .mini{border-radius:10px}
+html:not(.fbWide) main .dmLink{margin:8px 12px 0;width:calc(100% - 24px);background:white;border:1px solid #e7e2f0;border-radius:13px}
+html:not(.fbWide) main button:is(.dmLink,.activity,.soft,.statButton,.homeViews,.tab,.tagBtn):is(.pk-focus,:focus-visible){outline:2px solid #8c50b3;outline-offset:-2px;border-radius:13px}
+html:not(.fbWide) main button:is(.dmLink,.activity,.soft,.statButton):is(.pk-focus,:focus-visible){color:#7f276f;background:linear-gradient(116deg,#ffe8f0,#f0e8ff)}
+html:not(.fbWide) .react .liked,html:not(.fbWide) .numbers.mLiked [data-quick=like]{color:#d13075}
+html:not(.fbWide) .analytics .bars i{background:linear-gradient(#ec578b,#8748b7)}
+html:not(.fbWide) .activity :is(.verifiedIcon,.badge){width:16px;height:16px}
+html:not(.fbWide) .activity div b{font-size:15.4px}
+html:not(.fbWide) .stream .snap .by .avatar{flex-shrink:0}
+html:not(.fbWide) .stream .snap .by .avatar:not(.brandFace){border-radius:50%}
+html:not(.fbWide) .stream .numbers [data-quick=like] + span,html:not(.fbWide) .stream .numbers [data-quick=comment] + span{padding-block:8px}
+@media(max-height:570px){
+ html:not(.fbWide) .mHeader{flex-basis:44px;min-height:44px}
+ html:not(.fbWide) .stream .snap .meta p{-webkit-line-clamp:2}
+ html:not(.fbWide) main.stream .snap .squareShot{max-height:calc(100% - 149px)}
+ html:not(.fbWide) nav{flex-basis:49px;height:49px}
+}
+
