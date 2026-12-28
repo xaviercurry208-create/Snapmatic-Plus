@@ -1,15 +1,15 @@
-SNAPMATIC+  1.1    |    Windows x64    |    Story mode
+SNAPMATIC+  1.1.1    |    Windows x64    |    Story mode
 
 Post your in-game photos, go live, build a following and withdraw
 creator earnings to your character's BuckMe account.
 
 BEFORE YOU INSTALL
 
-Already have Snapmatic+ 1.0? Keep it installed. Use the smaller
-Snapmatic-Plus-1.1-Mobile-Update.zip instead and follow its instructions.
+Already have Snapmatic+ 1.0 or 1.1? Use the small startup repair ZIP.
+It replaces the two plugins affected by the startup crash on some CPUs.
+Keep your existing phone installation and mobile updates.
 
-For a new installation, use Snapmatic-Plus-1.1.zip from the release page.
-https://github.com/xaviercurry208-create/Snapmatic-Plus/releases/tag/v1.1
+For a fresh installation use Snapmatic-Plus-1.1.1.zip.
 The separate GitHub source archives leave out the model, photos and binaries.
 
 You need a working GTA VI Port Project installation, VODKA, VISE with
@@ -82,4 +82,3 @@ Missing or changed file? Get a fresh copy of the full release ZIP.
 If Windows prevents setup from running, check the download source,
 review the included scripts and follow the manual steps in GUIDE.md.
 No administrator account is required for a user-writable VODKA folder.
-

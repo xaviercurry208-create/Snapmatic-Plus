@@ -6,7 +6,7 @@ The round **Snapmatic+** tile opens its own feed. The game's original Snapmatic 
 
 Home and Explore show one post per card. The counter at the top shows where you are in the feed. The row under each caption shows likes, comments and views. Use the labels at the bottom to switch tabs.
 
-If you already use version 1.0, install the **Mobile Update** from the [v1.1 release](https://github.com/xaviercurry208-create/Snapmatic-Plus/releases/tag/v1.1) with the game closed. Keep your original installation. To restore its interface, run the update’s Uninstall.cmd first. For a fresh installation, use only the full v1.1 ZIP.
+If you already use version 1.0, install the **Mobile Update** from the [v1.1 release](https://github.com/xaviercurry208-create/Snapmatic-Plus/releases/tag/v1.1) with the game closed. Keep your original installation. To restore its interface, run the update’s Uninstall.cmd first. Install the 1.1.1 startup repair on older 1.0 or 1.1 setups for the processor compatibility fix. For a fresh installation, use the full 1.1.1 ZIP.
 
 ## Browse and post
 
@@ -253,4 +253,3 @@ Use the included commands when possible. Manual installs require a manual backup
 ## Autograph Aviation
 
 Find @autograph under Profile > Brands & teams. Its seven posts, images and logo are part of Snapmatic+. They work independently of the aviation mod. Photo credits are in press/autograph/credits.txt.
-

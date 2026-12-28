@@ -103,7 +103,7 @@ static DWORD WINAPI sync_thread(void *unused){
 #define SV(str) ((vise_str_view_t){str,sizeof(str)-1})
 VISE_PLUGIN_ENTRY(const vise_host_api_v1 *host,vise_plugin_info_v1 *info){
     if(!info||!vise_host_compatible(host)) return VISE_ERR_ABI_MISMATCH;
-    *info=(vise_plugin_info_v1){sizeof(*info),VISE_ABI_MAJOR,VISE_ABI_MINOR,SV("SnapPlusGallery"),SV("1.0.0"),SV("Snapmatic+")};
+    *info=(vise_plugin_info_v1){sizeof(*info),VISE_ABI_MAJOR,VISE_ABI_MINOR,SV("SnapPlusGallery"),SV("1.0.1"),SV("Snapmatic+")};
     wchar_t root[PATHLEN];
     DWORD n=GetModuleFileNameW(NULL,root,PATHLEN);
     if(!n||n>=PATHLEN||!wcsrchr(root,L'\\'))return VISE_ERR_UNAVAILABLE;
@@ -113,7 +113,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1 *host,vise_plugin_info_v1 *info){
     if(!stop_event)return VISE_ERR_INTERNAL;
     worker=CreateThread(NULL,0,sync_thread,NULL,0,NULL);
     if(!worker){CloseHandle(stop_event);stop_event=NULL;return VISE_ERR_INTERNAL;}
-    host->log(host->ctx,VISE_LOG_INFO,SV("[Snapmatic+] Local camera roll sync started"));
+    host->log(host->ctx,VISE_LOG_INFO,SV("[Snapmatic+] Local camera roll sync started (x64 1.0.1)"));
     return VISE_OK;
 }
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1 *host){

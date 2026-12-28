@@ -213,7 +213,7 @@ static DWORD WINAPI run(void *arg){
 #define SV(t) ((vise_str_view_t){t,sizeof(t)-1})
 VISE_PLUGIN_ENTRY(const vise_host_api_v1 *host,vise_plugin_info_v1 *info){
     if(!info||!vise_host_compatible(host))return VISE_ERR_ABI_MISMATCH;
-    *info=(vise_plugin_info_v1){sizeof(*info),VISE_ABI_MAJOR,VISE_ABI_MINOR,SV("SnapPlusHomeSales"),SV("1.0.0"),SV("Snapmatic+")};
+    *info=(vise_plugin_info_v1){sizeof(*info),VISE_ABI_MAJOR,VISE_ABI_MINOR,SV("SnapPlusHomeSales"),SV("1.0.1"),SV("Snapmatic+")};
     Path root;DWORD n=GetModuleFileNameW(NULL,root,PATHLEN);
     if(!n||n>=PATHLEN||!wcsrchr(root,L'\\'))return VISE_ERR_UNAVAILABLE;
     *wcsrchr(root,L'\\')=0;
@@ -223,7 +223,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1 *host,vise_plugin_info_v1 *info){
     if(!quit)return VISE_ERR_INTERNAL;
     worker=CreateThread(NULL,0,run,NULL,0,NULL);
     if(!worker){CloseHandle(quit);quit=NULL;return VISE_ERR_INTERNAL;}
-    host->log(host->ctx,VISE_LOG_INFO,SV("[Snapmatic+] Optional Homestead sale reader ready"));
+    host->log(host->ctx,VISE_LOG_INFO,SV("[Snapmatic+] Optional Homestead sale reader ready (x64 1.0.1)"));
     return VISE_OK;
 }
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1 *host){
