@@ -2187,31 +2187,268 @@ const log=t=>{if(pk&&u)rpc('status',mine().length,u.posts.length,t).catch(()=>{}
 function decode(s,k){
  try{const m=JSON.parse(s);if(m&&m.key===k&&m.v===1&&m.profile&&Array.isArray(m.posts)&&m.posts.every(p=>validId(p.photo)&&p.photo[0]===k))return m}catch{}
 }
+// The local document and the small backup stay v1. Only large snapshots use volumes.
+function createBackup(call,decode){
+ const limit=1048576, part=1600, max=192000
+ const header=/^2:([jl]):([1-9]\d*):([1-9]\d*):([a-f0-9]{8})$/
+ const table=Uint32Array.from({length:256},(_,x)=>{
+  for(let j=0;j<8;j++)x=(x>>>1)^((x&1)?0xedb88320:0)
+  return x
+ })
+ function check(s){
+  let c=-1
+  for(let i=0;i<s.length;i++)c=(c>>>8)^table[(c^s.charCodeAt(i))&255]
+  return ((~c)>>>0).toString(16).padStart(8,'0')
+ }
+ async function transform(bytes,zip){
+  if(bytes.length>limit)throw Error('too large')
+  const stream=zip?new CompressionStream('gzip'):new DecompressionStream('gzip')
+  const reader=new Blob([bytes]).stream().pipeThrough(stream).getReader()
+  const out=[]
+  let n=0
+  for(;;){
+   const {done,value}=await reader.read()
+   if(done)break
+   if((n+=value.length)>limit){await reader.cancel();throw Error('too large')}
+   out.push(value)
+  }
+  const output=new Uint8Array(n)
+  let offset=0
+  for(const chunk of out){output.set(chunk,offset);offset+=chunk.length}
+  return output
+ }
+ async function encode(json){
+  const bytes=await transform(new TextEncoder().encode(json),true)
+  if(bytes.toBase64)return bytes.toBase64()
+  let s=''
+  for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192))
+  return btoa(s)
+ }
+ function binary(s){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s)
+  const raw=atob(s),out=new Uint8Array(raw.length)
+  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i)
+  return out
+ }
+ function valid(s,k){
+  const doc=decode(s,k)
+  return doc&&Number.isSafeInteger(doc.rev??0)&&(doc.rev??0)>=0?doc:null
+ }
+ async function legacy(k){
+  let s=''
+  for(let i=1;i<=19;i++){
+   const a=await call('read',k,i)
+   if(typeof a!=='string'||a.length>part)throw Error('legacy read')
+   s+=a
+   if(a.length<part)break
+  }
+  const doc=s?valid(s,k):null
+  if(s&&!doc)throw Error('unrecognized v1')
+  return {s,doc}
+ }
+ async function describe(k,index){
+  const head=await call('volumeRead',k,index,0)
+  if(head==='')return {index,rev:0,head}
+  const m=typeof head==='string'&&head.match(header)
+  if(!m||m[1]!==k||!Number.isSafeInteger(+m[2])||+m[3]>max)throw Error('unknown version')
+  return {index,head,rev:+m[2],size:+m[3],crc:m[4]}
+ }
+ // A transport failure is not permission to reuse a slot. Only a deterministic
+ // length or checksum mismatch triggers recovery. Keep writes strictly sequential.
+ async function fetchSlot(k,row){
+  const {head,index,rev,size,crc}=row
+  const get=i=>call('volumeRead',k,index,i)
+  const count=Math.ceil(size/part),pieces=[]
+  for(let i=1;i<=count;i+=4){
+   const batch=await Promise.allSettled(Array.from({length:Math.min(4,count-i+1)},(_,j)=>get(i+j)))
+   for(const piece of batch){
+    if(piece.status==='rejected')throw piece.reason
+    if(typeof piece.value!=='string')throw Error('fragment read')
+    pieces.push(piece.value)
+   }
+  }
+  if(await get(0)!==head)throw Error('slot changed')
+  if(pieces.some((s,i)=>s.length!==Math.min(part,size-i*part)))return null
+  const s=pieces.join('')
+  if(check(s)!==crc)return null
+  const bytes=await transform(binary(s),false)
+  const json=new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+  const doc=valid(json,k)
+  if(!doc||doc.rev!==rev)throw Error('wrong account or revision')
+  return {doc,json}
+ }
+ async function select(k,incoming=0){
+  const {doc:old}=await legacy(k)
+  const rows=[await describe(k,0),await describe(k,1)]
+  rows.sort((a,b)=>b.rev-a.rev)
+  const high=rows[0].rev
+  if(incoming&&Math.max(old?.rev||0,high)>=incoming)throw Error('stale')
+  const docs=old?[old]:[]
+  let target=1,damaged=false,selected=null
+  for(const row of rows){
+   if(!row.rev)break
+   if(selected&&selected.rev>row.rev)break
+   const match=await fetchSlot(k,row)
+   if(!match){damaged=true;continue}
+   if(selected&&selected.json!==match.json)throw Error('equal revision conflict')
+   if(old&&old.rev===row.rev&&JSON.stringify(old)!==match.json)throw Error('equal revision conflict')
+   if(!selected){
+    docs.push(match.doc)
+    selected={rev:row.rev,json:match.json}
+    target=1-row.index
+   }
+  }
+  return {docs,high,damaged,target:high&&!selected?null:target}
+ }
+ async function write(k,rev,ascii,json){
+  if(valid(json,k)?.rev!==rev||!rev||JSON.stringify(valid(ascii,k))!==json)throw Error('invalid snapshot')
+  const extended=ascii.length>25600
+  const s=extended?await encode(json):''
+  if(s.length>max)throw Error('too large')
+  const {target:index}=await select(k,rev)
+  if(!extended){
+   const n=Math.ceil(ascii.length/part)
+   for(let i=0;i<n;i++)if(!await call('write',k,rev,i+1,n,ascii.slice(i*part,(i+1)*part)))throw Error('v1 write')
+   if((await legacy(k)).s!==ascii)throw Error('v1 verify')
+   return 'legacy'
+  }
+  if(index===null)throw Error('no intact slot')
+  const head=['2',k,rev,s.length,check(s)].join(':')
+  for(let i=0;i<s.length;i+=part)if(!await call('volumeWrite',k,index,head,i/part+1,s.slice(i,i+part)))throw Error('volume write')
+  const stored=await describe(k,index)
+  if(stored.head!==head||(await fetchSlot(k,stored))?.json!==json)throw Error('volume verify')
+  return 'volume'
+ }
+ return {read:k=>select(k),write,valid,encode}
+}
+
+const vault=createBackup(async(...args)=>{
+ let timer
+ try{
+  return await Promise.race([rpc(...args),new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Error('Backup response timed out')),5000)
+  })])
+ }finally{clearTimeout(timer)}
+},decode)
+const floorRev=new Map(),blocked=new Set()
+let publishing=false,epoch=0
+function saveState(id){
+ const box=document.getElementById('save-state')
+ box.dataset.state=id
+ box.textContent=(window.snapSaveZh||{
+  pending:'Saving…',local:'Saved locally. Backup incomplete.',backup:'Backup only. Local storage unavailable.',
+  failed:'Not saved. Keep this page open.',draft:'Post not saved. Draft kept. Try again.',
+  large:'Saved with extended backup. Older versions need this local profile.',
+  review:'Save could not be verified. Reopen before retrying.',recovered:'Recovered a previous backup. Check your posts.',
+  unavailable:'Account unavailable. Reopen to retry.',ok:''
+ })[id]
+ box.hidden=id==='ok'
+}
 async function load(k){
- let a,b;
- try{a=decode(localStorage.getItem(key(k)),k)}catch{}
- if(pk)try{
-   let s='';for(let i=1;i<=19;i++){const part=await rpc('read',k,i);if(typeof part!=='string'||!part)break;s+=part;if(part.length<1600)break}
-   b=decode(s,k);
+ const own=k===owner
+ let raw,local,unreadable=false,remote={docs:[],high:0}
+ try{raw=localStorage.getItem(key(k));local=vault.valid(raw,k)}catch{unreadable=true}
+ const unknown=raw!=null&&!local
+ let failed=false
+ if(pk)try{remote=await vault.read(k)}catch{failed=true}
+ const docs=[local,...remote.docs].filter(Boolean).sort((a,b)=>(b.rev||0)-(a.rev||0))
+ const best=docs[0]
+ if(!own)return best||Social.fresh(k)
+ const conflict=best&&docs.some(x=>x.rev===best.rev&&JSON.stringify(x)!==JSON.stringify(best))
+ if(unknown||conflict||failed||unreadable||(remote.damaged&&!best)){
+  blocked.add(k);saveState('unavailable')
+  throw Error('Account unavailable')
+ }else{
+  blocked.delete(k)
+  saveState(remote.damaged?'recovered':'ok')
+  if(best&&best!==local)try{
+   const json=JSON.stringify(best)
+   localStorage.setItem(key(k),json)
+   if(localStorage.getItem(key(k))!==json)throw Error()
+  }catch{saveState('backup')}
+  if(best===local&&local&&!remote.damaged&&(!pk||!remote.docs.some(x=>x.rev===local.rev)))saveState('local')
+ }
+ floorRev.set(k,Math.max(remote.high,best?.rev||0))
+ return best||Social.fresh(k)
+}
+function persist(doc,requireLocal=false){
+ const k=owner,session=epoch
+ if(blocked.has(k)||doc.key!==k){saveState('unavailable');return {blocked:true}}
+ const r=Math.max((doc.rev||0)+1,(floorRev.get(k)||0)+1,Date.now())
+ doc.rev=r
+ const ordered={v:doc.v,key:k,rev:r,...doc}
+ const json=JSON.stringify(ordered),ascii=plain(ordered)
+ if(!Number.isSafeInteger(r)||!vault.valid(json,k)){saveState('failed');return {blocked:true}}
+ floorRev.set(k,r)
+ let local=false,written=false
+ try{
+  const prev=localStorage.getItem(key(k))
+  const existing=prev===null?null:vault.valid(prev,k)
+  if(prev!==null&&(!existing||(existing.rev||0)>=r)){
+   blocked.add(k);saveState('review');return {blocked:true}
+  }
+  localStorage.setItem(key(k),json)
+  written=true
+  local=localStorage.getItem(key(k))===json
  }catch{}
- if(b&&(!a||b.rev>a.rev)){try{localStorage.setItem(key(k),JSON.stringify(b))}catch{}return b}
- return a||Social.fresh(k);
+ if(!local&&requireLocal){
+  if(written)blocked.add(k)
+  saveState(written?'review':'failed');return {local:false}
+ }
+ saveState('pending')
+ const receipt={local,written}
+ const task=saving.then(async()=>{
+  let result
+  if(pk)try{result=await vault.write(k,r,ascii,json)}catch(error){
+   if(error.message==='Backup response timed out')receipt.uncertain=true
+   if(!local)try{
+    const check=await vault.read(k)
+    if(check.docs.some(x=>JSON.stringify(x)===json))result='confirmed'
+    else if(check.docs.some(x=>x.rev>=r))receipt.uncertain=true
+   }catch{receipt.uncertain=true}
+  }
+  if(session===epoch&&owner===k&&!blocked.has(k)&&floorRev.get(k)===r){
+   saveState(local?(result==='legacy'?'ok':result?'large':'local'):result?'backup':'failed')
+  }
+  return result
+ })
+ saving=task.catch(()=>false)
+ receipt.task=saving
+ return receipt
 }
 function save(requireLocal=false){
- remember();
- u.rev=Math.max((u.rev||0)+1,Date.now());
- const snap=plain(u),k=owner,rev=u.rev;let ok=false;
- try{localStorage.setItem(key(k),snap);ok=localStorage.getItem(key(k))===snap}catch{}
- if(requireLocal&&!ok)return false;
- if(pk&&snap.length<=25600){
-   saving=saving.then(async()=>{
-    if(u.key===k&&u.rev!==rev)return;
-    const parts=Math.ceil(snap.length/1600);
-    for(let i=0;i<parts;i++)if(!await rpc('write',k,rev,i+1,parts,snap.slice(1600*i,1600*i+1600)))throw Error('Storage not available');
-   }).catch(()=>{if(!ok)note('Could not save. Keep the app open.',5000)});
- }else if(!ok)note('Storage full. Remove an old post to save.',5000);
- return ok;
+ if(publishing||!u||u.key!==owner)return false
+ remember()
+ return !!persist(u,requireLocal).local
 }
+async function publishOrdinary(){
+ if(publishing||!draft||u.key!==owner||blocked.has(owner))return
+ const session=epoch,k=owner,original=u,form=draft
+ publishing=true
+ const wasInert=root.inert
+ root.inert=true
+ try{
+  remember()
+  const candidate=JSON.parse(JSON.stringify(u))
+  const shot=Social.publish(candidate,form.photo,fields.caption,fields.place,form.filter)
+  Shares.mark(shot);setTag(shot,form.tag||captionTag(shot.caption))
+  const receipt=persist(candidate)
+  if(receipt.blocked)return
+  const durable=receipt.local||await receipt.task
+  if(session!==epoch||k!==owner||original!==u||form!==draft)return
+  if(!durable){
+   if(receipt.written||receipt.uncertain){blocked.add(k);saveState('review')}
+   else saveState('draft')
+   return
+  }
+  u=candidate
+  log('post');home('feed')
+  note(shot.tag?'Reposted by @'+brands.get(shot.tag).handle:'Posted to Snapmatic+',1600)
+ }catch{
+  if(session===epoch&&owner===k){blocked.add(k);saveState('review')}
+ }finally{publishing=false;root.inert=wasInert}
+}
+
 async function gallery(){
  if(refreshing)return;
  refreshing=true;
@@ -2232,7 +2469,7 @@ async function checkClock(){
 }
 async function open(k){
  if(air){clearInterval(air.beat);air=null}proposal=null;
- if(opening)return;opening=true;
+ if(opening)return;opening=true;++epoch;
  try{
  active=false;
  checkClock();
@@ -2242,7 +2479,7 @@ async function open(k){
  if(!who||!['l','j'].includes(who)){
    who=roll[0]?.id[0]||'j';forceSelect=true;
  }
- owner=who;payout=null;++request;await saving;u=await load(owner);await Promise.all([rollReady,loadOutside()]);
+ await saving;owner=who;payout=null;++request;u=await load(owner);await Promise.all([rollReady,loadOutside()]);
  active=true;stack=[];cursor=0;mode=forceSelect?'accounts':'discover';forceSelect=false;sub='';draft=null;edit=null;fields={};postId=null;
  await readFollowerTarget();Victory.restore();syncSocial();Spotlight.sync();await Cover.sync(false);Ballot.sync();spotLikes();offersNow(true);checkPay();draw(mode==='discover'?'discover':'owner:'+owner);log('ready');if(pk)rpc('status',mine().length,shots.size,'npcs').catch(()=>{});
  }finally{opening=false}
@@ -2744,6 +2981,7 @@ function pickImage(photo){
 function getPost(id){return u.posts.find(p=>p.id===id)||outside.find(p=>p.id===id)}
 let lastPost=0;
 function act(code){
+ if(publishing||opening||blocked.has(owner)&&!code.startsWith("owner:"))return;
  const i=code.indexOf(':'),a=i<0?code:code.slice(0,i),b=i<0?'':code.slice(i+1),y=$('main').scrollTop;
  const p=current();
  if(sponsorAction(a,b)||tagAction(a,b))return;
@@ -2791,9 +3029,7 @@ function act(code){
   if(mode!=='compose'||!draft||Date.now()-lastPost<900)return;
   lastPost=Date.now();
   if(draft.deal){publishDeal();break}
-  const shot=Social.publish(u,draft.photo,fields.caption,fields.place,draft.filter);
-  Shares.mark(shot);setTag(shot,draft.tag||captionTag(shot.caption));
-  save();log('post');home('feed');note(shot.tag?'Reposted by @'+brands.get(shot.tag).handle:'Posted to Snapmatic+',1600);break;
+  void publishOrdinary();break;
  case 'edit':edit={...u.profile};fields={...edit};go('edit');break;
  case 'pic':go('roll','',b);gallery();break;
  case 'color':edit.color=+b;draw(code,y);break;
