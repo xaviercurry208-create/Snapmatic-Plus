@@ -798,19 +798,88 @@ builtin["snap.read"] = function(k, i)
 	if type(i) ~= "number" or i < 1 or i > 19 or i%1 ~= 0 then error("invalid index") end
 	return data:sub((i-1)*PART+1,i*PART)
 end
+local function persistLegacy(key,k,revision,raw)
+ local function parse(s)
+  if type(s)~="string" then return nil,nil end
+  return s:match('^{"v":1,"key":"([jl])","rev":(%d+),')
+ end
+ local who,stamp=parse(raw)
+ if who~=k or tonumber(stamp)~=revision or revision<1 or revision>9007199254740991 then error("invalid owner or revision") end
+ local previous=vise.storage.get(key)
+ local old,rev=parse(previous)
+ if old and (old~=k or tonumber(rev)>=revision) then error("stale backup") end
+ local ok=vise.storage.set(key,raw)
+ return ok and vise.storage.get(key)==raw
+end
+
 builtin["snap.write"] = function(k, revision, i, count, data)
 	local key = account(k)
 	if type(data) ~= "string" or #data > PART or type(i) ~= "number" or type(count) ~= "number" or i%1~=0 or count%1~=0 or i<1 or i>count or count>18 or type(revision)~="number" then error("invalid part") end
-	if i == 1 then pending[k] = {revision=revision,pieces={}} end
+	if i == 1 then pending[k] = {revision=revision,count=count,pieces={}} end
 	local p = pending[k]
-	if not p or revision ~= p.revision or i ~= #p.pieces+1 then error("save interrupted") end
+	if not p or count ~= p.count or revision ~= p.revision or i ~= #p.pieces+1 then error("save interrupted") end
 	table.insert(p.pieces, data)
 	if i ~= count then return true end
 	pending[k] = nil
 	local raw = table.concat(p.pieces)
 	if #raw > 25600 or raw:sub(1,1) ~= "{" or raw:sub(-1) ~= "}" then error("invalid backup") end
-	return vise.storage.set(key,raw)
+	return persistLegacy(key,k,revision,raw)
 end
+-- Independent backup slots. The descriptor is written last, after readback.
+do
+ local flight = {}
+ local function name(k,slot)
+  if slot~=0 and slot~=1 then error("invalid slot") end
+  return account(k).."_p"..slot
+ end
+ local function get(key)
+  local s=vise.storage.get(key)
+  if s==nil then return "" end
+  if type(s)~="string" then error("bad storage") end
+  return s
+ end
+ local function put(key,s)
+  if not vise.storage.set(key,s) or get(key)~=s then error("backup failed") end
+ end
+ local function revision(key)
+  local h=get(key)
+  if h=="" then return 0 end
+  return tonumber(h:match("^2:[jl]:(%d+):")) or error("unsupported backup")
+ end
+ builtin["snap.volumeRead"]=function(k,slot,i)
+  local key=name(k,slot)
+  if type(i)~="number" or i%1~=0 or i<0 or i>120 then error("invalid index") end
+  if i==0 then return get(key) end
+  local offset=((i-1)%15)*PART
+  return get(key.."_"..math.floor((i-1)/15)):sub(offset+1,offset+PART)
+ end
+ builtin["snap.volumeWrite"]=function(k,slot,head,i,data)
+  local key=name(k,slot)
+  if type(head)~="string" or #head>80 then error("invalid descriptor") end
+  local role,r,n=head:match("^2:([jl]):(%d+):(%d+):%x%x%x%x%x%x%x%x$")
+  local rev,size=tonumber(r),tonumber(n)
+  if role~=k or not rev or rev>9007199254740991 or not size or size<1 or size>192000 then error("invalid backup") end
+  local total=math.ceil(size/PART)
+  if type(i)~="number" or i%1~=0 or i<1 or i>total or type(data)~="string" or #data~=math.min(PART,size-(i-1)*PART) or data:find("[^%w+/=]") then error("invalid fragment") end
+  if i==1 then
+   local a,b=revision(key),revision(name(k,1-slot))
+   if rev<=math.max(a,b) or (a>0 and b==0) then error("stale or unsafe write") end
+   flight[k]={key=key,head=head,index=1,parts={}}
+  end
+  local p=flight[k]
+  if not p or p.head~=head or p.key~=key or p.index~=i then error("out of order") end
+  table.insert(p.parts,data)
+  p.index+=1
+  if i~=total then return true end
+  flight[k]=nil
+  for j=1,total,15 do
+   put(key.."_"..math.floor((j-1)/15),table.concat(p.parts,"",j,math.min(total,j+14)))
+  end
+  put(key,head)
+  return true
+ end
+end
+
 builtin["snap.status"] = function(roll, posts, event)
 	if open_app ~= "snapplus" then return false end
 	if type(roll)=="number" and type(posts)=="number" and (event=="ready" or event=="post" or event=="edit" or event=="refresh" or event=="reply" or event=="scroll" or event=="npcs") then
